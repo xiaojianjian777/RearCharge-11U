@@ -1,0 +1,9 @@
+<resources>
+    <string name="temperature_channel">電池溫度提醒</string>
+    <string name="temperature_alert_title">電池溫度偏高</string>
+    <string name="temperature_alert_body">目前電池溫度 %1$.1f°C，請檢查手機，必要時暫停充電散熱。</string>
+    <string name="temperature_test_title">溫度提醒 · 測試</string>
+    <string name="temperature_test_body">這是一則測試通知，不代表手機正在過熱。</string>
+    <string name="panel_temperature_alert">溫度偏高 · 請留意散熱</string>
+    <string name="panel_metric_average">3 秒均值</string>
+</resources>

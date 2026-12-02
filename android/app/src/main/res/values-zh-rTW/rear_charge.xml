@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rear_charge_app_name">背屏充電</string>
+    <string name="charge_power_label">電池功率</string>
+    <string name="charge_level_label">電量</string>
+    <string name="charge_temperature_label">電池溫度</string>
+</resources>

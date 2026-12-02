@@ -1,0 +1,9 @@
+<resources>
+    <string name="panel_inline_current">Current:</string>
+    <string name="panel_inline_voltage">Voltage:</string>
+    <string name="panel_inline_peak">Peak:</string>
+    <string name="panel_inline_average">3s avg:</string>
+    <string name="panel_inline_temperature">Temp:</string>
+    <string name="panel_inline_elapsed">Time:</string>
+    <string name="panel_inline_eta">System ETA:</string>
+</resources>

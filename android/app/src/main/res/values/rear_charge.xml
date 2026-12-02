@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rear_charge_app_name">Rear Charge</string>
+    <string name="charge_power_label">Battery power</string>
+    <string name="charge_level_label">Battery</string>
+    <string name="charge_temperature_label">Temperature</string>
+
+</resources>

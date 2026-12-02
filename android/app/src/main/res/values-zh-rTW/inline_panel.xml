@@ -1,0 +1,9 @@
+<resources>
+    <string name="panel_inline_current">電流：</string>
+    <string name="panel_inline_voltage">電壓：</string>
+    <string name="panel_inline_peak">峰值：</string>
+    <string name="panel_inline_average">3秒均值：</string>
+    <string name="panel_inline_temperature">溫度：</string>
+    <string name="panel_inline_elapsed">時間：</string>
+    <string name="panel_inline_eta">預計充滿：</string>
+</resources>
