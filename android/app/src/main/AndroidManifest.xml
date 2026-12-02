@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <application android:label="@string/rear_charge_app_name" android:name=".MyApplication" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
+        <meta-data android:name="miui.rear.policy" android:value="1"/>
+        <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku" android:multiprocess="false" android:enabled="true" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <service android:name=".TaskService" android:permission="moe.shizuku.manager.permission.API_V23" android:exported="true"/>
+        <service android:name=".ChargingService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Rear display charging monitor"/>
+        </service>
+        <activity android:name=".RearScreenWakeupActivity" android:exported="true" android:theme="@style/Theme.Transparent" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="${applicationId}.wakeup">
+            <meta-data android:name="miui.rear.policy" android:value="miui"/>
+        </activity>
+        <activity android:name=".RearScreenChargingActivity" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="${applicationId}.charging" android:theme="@style/Theme.Transparent" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode|smallestScreenSize|density" android:directBootAware="true" android:showWhenLocked="true" android:hardwareAccelerated="true">
+            <meta-data android:name="miui.rear.policy" android:value="miui"/>
+        </activity>
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme"/>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <meta-data android:name="flutterEmbedding" android:value="2"/>
+    </application>
+    <queries><intent><action android:name="android.intent.action.PROCESS_TEXT"/><data android:mimeType="text/plain"/></intent></queries>
+</manifest>

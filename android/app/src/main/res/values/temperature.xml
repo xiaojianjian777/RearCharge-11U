@@ -1,0 +1,9 @@
+<resources>
+    <string name="temperature_channel">Battery temperature reminders</string>
+    <string name="temperature_alert_title">Battery temperature is high</string>
+    <string name="temperature_alert_body">Battery: %1$.1f°C. Check the phone and consider pausing charging to cool down.</string>
+    <string name="temperature_test_title">Temperature reminder · test</string>
+    <string name="temperature_test_body">Test notification only. This does not indicate actual overheating.</string>
+    <string name="panel_temperature_alert">Temperature high</string>
+    <string name="panel_metric_average">3 s average</string>
+</resources>

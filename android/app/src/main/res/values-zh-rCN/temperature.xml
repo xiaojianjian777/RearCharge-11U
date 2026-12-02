@@ -1,0 +1,9 @@
+<resources>
+    <string name="temperature_channel">电池温度提醒</string>
+    <string name="temperature_alert_title">电池温度偏高</string>
+    <string name="temperature_alert_body">当前电池温度 %1$.1f°C，请检查手机，必要时暂停充电散热。</string>
+    <string name="temperature_test_title">温度提醒 · 测试</string>
+    <string name="temperature_test_body">这是一条测试通知，不代表手机正在过热。</string>
+    <string name="panel_temperature_alert">温度偏高 · 请留意散热</string>
+    <string name="panel_metric_average">3 秒均值</string>
+</resources>

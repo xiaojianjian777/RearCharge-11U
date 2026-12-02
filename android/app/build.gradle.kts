@@ -1,0 +1,111 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    namespace = "com.tgwgroup.MiRearScreenSwitcher"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        encoding = "UTF-8"
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+
+    defaultConfig {
+        applicationId = "com.tgwgroup.MiRearScreenSwitcher.rearcharge"
+        minSdk = 24  // Shizuku需要最低24
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+    
+    // Shizuku需要
+    buildFeatures {
+        aidl = true
+        buildConfig = true
+    }
+    
+    lint {
+        disable.add("Instantiatable")
+    }
+
+    signingConfigs {
+        // 仅当 key.properties 存在时才创建 release 签名配置，避免空值强制转换报错
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    // V20: NDK and CMake configuration
+    
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    // Shizuku API
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+}
+
+// Optional external signing script; credentials remain outside the repository.
+providers.gradleProperty("sharedReleaseSigningScript").orNull?.let { path ->
+    val script = file(path)
+    require(script.isFile) { "External release signing script is unavailable" }
+    apply(from = script)
+}
+
+// Windows 下 aidl.exe 会把含中文的构建路径按 GBK 写进生成文件的注释里，
+// 而 javac 按 UTF-8 读取就会报 "不可映射字符"。编译前把这些高位字节清掉。
+tasks.configureEach {
+    if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) {
+        doFirst {
+            val genDir = file("$rootDir/../build/app/generated/aidl_source_output_dir")
+            if (genDir.exists()) {
+                genDir.walkTopDown().filter { it.isFile && it.extension == "java" }.forEach { f ->
+                    val text = String(f.readBytes(), Charsets.ISO_8859_1)
+                    val cleaned = text.replace(Regex("[\\u0080-\\uFFFF]"), "")
+                    f.writeBytes(cleaned.toByteArray(Charsets.ISO_8859_1))
+                }
+            }
+        }
+    }
+}
+

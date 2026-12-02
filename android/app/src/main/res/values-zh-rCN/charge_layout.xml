@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="panel_metric_none">隐藏</string>
+    <string name="panel_metric_level">电量</string>
+    <string name="panel_metric_temperature">温度</string>
+    <string name="panel_metric_elapsed">已充时长</string>
+    <string name="panel_metric_peak">本次峰值</string>
+    <string name="panel_metric_current">电池电流</string>
+    <string name="panel_metric_voltage">电池电压</string>
+    <string name="panel_state_charging">充电中</string>
+    <string name="panel_state_discharging">未在充电</string>
+    <string name="panel_state_full">已充满</string>
+    <string name="panel_state_paused">已接电 · 未充电</string>
+    <string name="panel_state_unknown">正在读取电池</string>
+    <string name="panel_power">电池端功率</string>
+    <string name="panel_power_smoothed">电池端功率 · 3秒均值</string>
+    <string name="panel_recent">最近2分钟</string>
+    <string name="panel_now">现在</string>
+    <string name="panel_power_smoothed5">电池端功率 · 5秒均值</string>
+    <string name="panel_swipe">左右滑动查看详情</string>
+    <string name="panel_swipe_back">左右滑动返回</string>
+    <string name="panel_eta">系统预计充满</string>
+    <string name="panel_minutes">分钟</string>
+    <string name="panel_raw_power">未校准功率</string>
+    <string name="panel_cells">电芯（手动）</string>
+    <string name="panel_unknown">未核验</string>
+    <string name="panel_multiplier">校准倍率</string>
+    <string name="panel_range">功率区间</string>
+    <string name="panel_details">更多电池数据</string>
+    <string name="panel_eta_estimated">预计充满（估算）</string>
+    <string name="panel_eta_learning">估算中</string>
+    <string name="panel_compact_temperature">温度</string>
+    <string name="panel_compact_elapsed">已充</string>
+    <string name="panel_compact_peak">峰值</string>
+    <string name="panel_compact_current">电流</string>
+    <string name="panel_compact_voltage">电压</string>
+    <string name="panel_compact_average">均功</string>
+    <string name="panel_compact_eta">预计</string>
+</resources>
+
+

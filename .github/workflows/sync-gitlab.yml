@@ -1,0 +1,47 @@
+name: Sync to GitLab
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  release:
+    types: [published, edited]
+  schedule:
+    # Reconcile attachments uploaded after publication (GitHub has no asset-upload event).
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/sync-gitlab.yml'
+      - 'scripts/sync-gitlab.mjs'
+      - 'scripts/tests/sync-gitlab.test.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitlab-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'NiToot/RearCharge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Test synchronization logic
+        run: node --test scripts/tests/sync-gitlab.test.mjs
+      - name: Sync source, tags and release files
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLAB_SYNC_TOKEN: ${{ secrets.GITLAB_SYNC_TOKEN }}
+        run: node scripts/sync-gitlab.mjs

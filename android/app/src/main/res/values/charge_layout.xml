@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="panel_metric_none">Hidden</string>
+    <string name="panel_metric_level">Battery</string>
+    <string name="panel_metric_temperature">Temperature</string>
+    <string name="panel_metric_elapsed">Elapsed</string>
+    <string name="panel_metric_peak">Session peak</string>
+    <string name="panel_metric_current">Battery current</string>
+    <string name="panel_metric_voltage">Battery voltage</string>
+    <string name="panel_state_charging">Charging</string>
+    <string name="panel_state_discharging">Not charging</string>
+    <string name="panel_state_full">Fully charged</string>
+    <string name="panel_state_paused">Connected · paused</string>
+    <string name="panel_state_unknown">Reading battery</string>
+    <string name="panel_power">Battery power</string>
+    <string name="panel_power_smoothed">Battery power · 3s avg</string>
+    <string name="panel_recent">Last 2 minutes</string>
+    <string name="panel_now">Now</string>
+    <string name="panel_power_smoothed5">Battery power · 5s avg</string>
+    <string name="panel_swipe">Swipe for details</string>
+    <string name="panel_swipe_back">Swipe to return</string>
+    <string name="panel_eta">System ETA</string>
+    <string name="panel_minutes">min</string>
+    <string name="panel_raw_power">Uncalibrated power</string>
+    <string name="panel_cells">Cells (manual)</string>
+    <string name="panel_unknown">Unverified</string>
+    <string name="panel_multiplier">Calibration</string>
+    <string name="panel_range">Power range</string>
+    <string name="panel_details">More battery data</string>
+    <string name="panel_eta_estimated">ETA (estimate)</string>
+    <string name="panel_eta_learning">Learning…</string>
+    <string name="panel_compact_temperature">Temp</string>
+    <string name="panel_compact_elapsed">Elapsed</string>
+    <string name="panel_compact_peak">Peak</string>
+    <string name="panel_compact_current">Current</string>
+    <string name="panel_compact_voltage">Voltage</string>
+    <string name="panel_compact_average">Avg</string>
+    <string name="panel_compact_eta">ETA</string>
+</resources>
+
+

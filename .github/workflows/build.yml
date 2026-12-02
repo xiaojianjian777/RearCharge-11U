@@ -1,0 +1,61 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Set up Java 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: '3.32.8'
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze and test Flutter
+        run: |
+          flutter analyze --no-pub
+          flutter test --no-pub
+      - name: Test Java logic
+        shell: pwsh
+        run: ./scripts/Test-Core.ps1
+      - name: Build development-signed release variant
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub
+      - name: Android Lint
+        working-directory: android
+        run: bash ./gradlew :app:lintRelease
+      - name: Upload CI APK
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: RearCharge-ci-arm64
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+# CI intentionally has no signing secrets or release publication permissions.
+# This APK uses a development certificate; publish separately with your release key.

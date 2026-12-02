@@ -1,0 +1,7 @@
+# Copy to key.properties ONLY for a locally signed release build.
+# Keep the keystore outside the repository. Never commit the real passwords.
+# Windows example: storeFile=C:/keys/rearcharge-release.jks
+storeFile=/absolute/path/to/rearcharge-release.jks
+storePassword=REPLACE_WITH_YOUR_STORE_PASSWORD
+keyAlias=REPLACE_WITH_YOUR_KEY_ALIAS
+keyPassword=REPLACE_WITH_YOUR_KEY_PASSWORD
