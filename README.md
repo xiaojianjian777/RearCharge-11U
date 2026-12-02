@@ -15,7 +15,7 @@
 
 <p align="center"><strong>简体中文</strong> | <a href="README.en.md">English</a></p>
 
-<p align="center">让小米 17 Pro 的背屏，成为一块可自定义的充电仪表盘。</p>
+<p align="center">让小米 11 Ultra 的 1.1 英寸背屏，成为一块可自定义的充电仪表盘。</p>
 
 <p align="center">Shizuku · 免 Root · 单页大字 · RGB 配色 · 温度提醒</p>
 
@@ -28,11 +28,31 @@
 
 **Rear Charge** 是基于 MRSS 背屏控制能力改造的 Android 充电应用，提供独立的主屏电池仪表盘与背屏充电页。插电触发显示、拔线退出；开启常亮后，在正面锁屏时维持或恢复背屏充电页。
 
-当前预览版 **1.3.5（2022）**，加入嵌入式自适应功率曲线并移除背屏功率标题，详见[更新与使用说明](docs/RearCharge-1.3.5-使用说明.md)。目标设备是小米 17 Pro，实际兼容性取决于 HyperOS 与 Shizuku 状态；**锁屏时序、背屏亮灭及后台存活仍需真机验收**。
+当前适配版 **1.3.5（2022）**，加入嵌入式自适应功率曲线并移除背屏功率标题，详见[更新与使用说明](docs/RearCharge-1.3.5-使用说明.md)。目标设备是小米 11 Ultra（M2102K1C）；上游原版面向 17 Pro，本仓库已针对 1.1 英寸副屏重做排版与投放方式。
 
 ## 效果预览
 
 以下图片由当前界面绘制代码生成，使用**演示数据**，不是手机实拍或真机测试证明。左侧黑色区域表示背屏布局为镜头预留的空间；实际显示会按屏幕尺寸适配。
+
+### 小米 11 Ultra 实机截图（本适配版）
+
+M2102K1C / HyperOS `OS2.0.7.0.UKACNXM` / Android 14 / 应用版本 1.3.5，截图时电池已充满，所以功率为 0.0 W。图片为 540 px 宽的缩略图。
+
+| 主屏电池仪表盘 | 背屏控制与 Shizuku 授权 |
+| --- | --- |
+| ![主屏电池仪表盘](docs/11u/screenshots/01-dashboard.png) | ![背屏控制、常亮开关与 Shizuku 已授权](docs/11u/screenshots/02-controls.png) |
+
+| 背屏外观：126×294 紧凑排版预览 | 充满后的单页大字 |
+| --- | --- |
+| ![按 126×294 竖条排版的实时预览](docs/11u/screenshots/03-preview-compact.png) | ![充满后只显示大字](docs/11u/screenshots/04-preview-full.png) |
+
+| 关于弹窗：上游署名与 GPL-3.0 |
+| --- |
+| ![关于弹窗](docs/11u/screenshots/05-about.png) |
+
+副屏带 `FLAG_SECURE`，`screencap -d 2` 只能取到 0 字节，无法截屏，因此副屏效果改用同一套排版代码离线渲染（126×294，演示数据 68% / 12.5 W）：
+
+<p align="center"><img src="docs/11u/screenshots/06-rear-panel-render.png" width="126" alt="副屏充电页示意（离线渲染）"></p>
 
 ### 大字速读
 
