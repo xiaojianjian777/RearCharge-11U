@@ -69,7 +69,7 @@
 - **Shizuku 可用**：本应用免 Root，但必须能启动 Shizuku 服务（USB 调试或无线调试启动）并在应用内授权。投送副屏、读写系统设置都依赖它。
 - **悬浮窗权限**：充电页是 display 2 上的 `TYPE_APPLICATION_OVERLAY` 悬浮窗，需要 `SYSTEM_ALERT_WINDOW`。应用内允许，或执行
   `adb shell cmd appops set com.tgwgroup.MiRearScreenSwitcher.rearcharge SYSTEM_ALERT_WINDOW allow`。
-- **先卸载官方/上游包**：本包是开发签名，签名不同无法覆盖安装；卸载会清掉旧设置。
+- **装过才需要卸载**：绝大多数 11 Ultra 用户没装过这个应用，直接安装即可。只有之前装过官方版或上游 17 Pro 版时才要先卸载——因为签名不同，Android 不允许覆盖安装；卸载会清掉旧设置，不卸载则报“应用未安装”。
 - **副屏旋转保持 0°**：紧凑排版按 126×294 竖屏计算，转 90° 会进降级布局。
 - **常亮依赖 Shizuku**：11 Ultra 副屏默认 15 秒熄屏，充电页期间会临时改写 `subscreen_display_time`；Shizuku 掉线时恢复可能失败（原值已备份在偏好里，可手动恢复）。
 
