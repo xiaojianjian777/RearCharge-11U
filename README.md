@@ -63,9 +63,17 @@
 
 ## 安装与使用
 
-GitLab 同步仓库：[yodo.nitoot/RearCharge](https://gitlab.com/yodo.nitoot/RearCharge)，提供[版本及 APK 下载](https://gitlab.com/yodo.nitoot/RearCharge/-/releases)。源码、标签与发布附件通过 [GitHub Actions](https://github.com/NiToot/RearCharge/actions/workflows/sync-gitlab.yml) 单向同步；触发方式、凭据维护及限制见[同步说明](docs/GITLAB_SYNC.md)。
+### 使用前提（本适配版）
 
-从 [1.3.5 预览版发布页](https://github.com/NiToot/RearCharge/releases/tag/v1.3.5)下载 APK、对应源码与校验记录。也可按[构建指南](docs/BUILDING.md)自行构建；GitHub Actions 产物属于开发测试包，不能直接覆盖原发布签名包。
+- **机型**：小米 11 Ultra（M2102K1C）。只在 HyperOS `OS2.0.7.0.UKACNXM` / Android 14 上验证过，其他版本未测。
+- **Shizuku 可用**：本应用免 Root，但必须能启动 Shizuku 服务（USB 调试或无线调试启动）并在应用内授权。投送副屏、读写系统设置都依赖它。
+- **悬浮窗权限**：充电页是 display 2 上的 `TYPE_APPLICATION_OVERLAY` 悬浮窗，需要 `SYSTEM_ALERT_WINDOW`。应用内允许，或执行
+  `adb shell cmd appops set com.tgwgroup.MiRearScreenSwitcher.rearcharge SYSTEM_ALERT_WINDOW allow`。
+- **先卸载官方/上游包**：本包是开发签名，签名不同无法覆盖安装；卸载会清掉旧设置。
+- **副屏旋转保持 0°**：紧凑排版按 126×294 竖屏计算，转 90° 会进降级布局。
+- **常亮依赖 Shizuku**：11 Ultra 副屏默认 15 秒熄屏，充电页期间会临时改写 `subscreen_display_time`；Shizuku 掉线时恢复可能失败（原值已备份在偏好里，可手动恢复）。
+
+上游原版的说明：GitLab 同步仓库 [yodo.nitoot/RearCharge](https://gitlab.com/yodo.nitoot/RearCharge) 提供上游[版本及 APK](https://gitlab.com/yodo.nitoot/RearCharge/-/releases)；上游 APK 可从 [1.3.5 预览版发布页](https://github.com/NiToot/RearCharge/releases/tag/v1.3.5) 下载。上游包与本适配包的签名不同，不能互相覆盖安装。也可按[构建指南](docs/BUILDING.md)自行构建。
 
 1. 安装 APK，启动 [Shizuku](https://github.com/RikkaApps/Shizuku)，然后打开「背屏充电」授权。
 2. 开启「插电自动显示」；需要正面锁屏后持续显示时，再开启「充电期间常亮」。
