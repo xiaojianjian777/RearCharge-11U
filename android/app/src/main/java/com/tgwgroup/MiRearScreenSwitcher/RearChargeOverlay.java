@@ -79,6 +79,12 @@ final class RearChargeOverlay {
         if (wm == null) return false;
 
         RearChargePanelView panel = new RearChargePanelView(displayContext, null);
+        // 充电页上继续下滑 → 切到同一块副屏的歌词页。
+        panel.setOnSwitchToLyrics(() -> RearLyricService.showPage(service));
+        // 左右滑切歌、双击暂停/继续，和歌词页保持同一套手势。
+        panel.setOnSkipPrevious(RearLyricService::skipPrevious);
+        panel.setOnSkipNext(RearLyricService::skipNext);
+        panel.setOnTogglePlay(RearLyricService::togglePlayPause);
         panelPreferences = service.getSharedPreferences(RearChargeSettings.PREFERENCES, Context.MODE_PRIVATE);
         panelPreferences.registerOnSharedPreferenceChangeListener(settingsListener);
         panel.setProfile(profile());
@@ -107,6 +113,8 @@ final class RearChargeOverlay {
         panel.setSnapshot(ChargingService.chargeSnapshot());
         handler.postDelayed(tick, 1000);
         Log.i(TAG, "Overlay shown on display " + rear);
+        // 充电窗新加进来会盖到歌词窗上面，歌词页正开着就重新提一层。
+        RearLyricService.onChargingOverlayShown();
         return true;
     }
 
@@ -138,12 +146,24 @@ final class RearChargeOverlay {
         view = null;
         windowManager = null;
         displayId = -1;
-        if (panel != null && wm != null) {
-            try {
-                wm.removeViewImmediate(panel);
-                Log.i(TAG, "Overlay hidden");
-            } catch (Exception error) {
-                Log.w(TAG, "remove overlay failed", error);
+        if (panel != null && wm != null) removeWithRetry(wm, panel, 0);
+    }
+
+    /**
+     * 拔电时副屏可能刚熄屏/显示正在切换，removeViewImmediate 会抛异常。
+     * 一旦抛异常旧窗口就留在副屏上，看起来就是“拔了线还在显示充电中”，
+     * 所以这里带几次退避重试，直到真的摘掉。
+     */
+    private void removeWithRetry(WindowManager wm, RearChargePanelView panel, int attempt) {
+        try {
+            wm.removeViewImmediate(panel);
+            Log.i(TAG, "Overlay hidden");
+        } catch (Exception error) {
+            Log.w(TAG, "remove overlay failed attempt=" + attempt, error);
+            if (attempt < 4) {
+                handler.postDelayed(() -> removeWithRetry(wm, panel, attempt + 1), 300L * (attempt + 1));
+            } else {
+                Log.e(TAG, "remove overlay gave up, window may stay on rear display");
             }
         }
     }

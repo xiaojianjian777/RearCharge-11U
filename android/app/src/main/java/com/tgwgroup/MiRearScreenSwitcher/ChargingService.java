@@ -56,6 +56,27 @@ public class ChargingService extends Service {
         return prefs.getBoolean("charging_rear_overlay_enabled", true);
     }
 
+    private static final String REAR_TIMEOUT_BACKUP_KEY = "rear_timeout_backup";
+    private static final String REAR_TIMEOUT_DEFAULT = "15000";
+    private static final long REAR_TIMEOUT_ALWAYS_ON = 2147483647L;
+
+    /**
+     * 备份值必须是真实原值。若读到“常亮值”本身（上次异常退出/数据被清导致备份缺失），
+     * 说明不能拿它当原值，一律退回默认 15s，否则拔电后副屏会永不熄屏、看起来像一直在充电。
+     */
+    private static String sanitizeRearTimeout(String value) {
+        if (value == null) return REAR_TIMEOUT_DEFAULT;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || "null".equalsIgnoreCase(trimmed)) return REAR_TIMEOUT_DEFAULT;
+        try {
+            long parsed = Long.parseLong(trimmed);
+            if (parsed <= 0 || parsed >= REAR_TIMEOUT_ALWAYS_ON - 1) return REAR_TIMEOUT_DEFAULT;
+            return Long.toString(parsed);
+        } catch (NumberFormatException ignored) {
+            return REAR_TIMEOUT_DEFAULT;
+        }
+    }
+
     /**
      * 小米 11 Ultra 副屏有自己的熄屏超时（system.subscreen_display_time，默认 15s）。
      * 充电时常亮需要把它调大，拔电时还原用户原值。
@@ -66,24 +87,42 @@ public class ChargingService extends Service {
         RearAnimationManager.LAUNCHES.execute(() -> {
             try {
                 if (enable) {
-                    if (!prefs.contains("rear_timeout_backup")) {
+                    if (!prefs.contains(REAR_TIMEOUT_BACKUP_KEY)) {
                         String current = service.executeShellCommandWithResult("settings get system subscreen_display_time");
-                        String saved = current == null ? "15000" : current.trim();
-                        if (saved.isEmpty() || "null".equals(saved)) saved = "15000";
-                        prefs.edit().putString("rear_timeout_backup", saved).apply();
+                        prefs.edit().putString(REAR_TIMEOUT_BACKUP_KEY, sanitizeRearTimeout(current)).apply();
                     }
-                    service.executeShellCommand("settings put system subscreen_display_time 2147483647");
+                    service.executeShellCommand("settings put system subscreen_display_time " + REAR_TIMEOUT_ALWAYS_ON);
                     service.wakeDisplay(RearDisplay.resolve(ChargingService.this));
                     Log.i(TAG, "Rear display kept awake while charging");
                 } else {
-                    String saved = prefs.getString("rear_timeout_backup", null);
+                    String saved = prefs.getString(REAR_TIMEOUT_BACKUP_KEY, null);
                     if (saved == null) return;
-                    service.executeShellCommand("settings put system subscreen_display_time " + saved);
-                    prefs.edit().remove("rear_timeout_backup").apply();
-                    Log.i(TAG, "Rear display timeout restored to " + saved);
+                    String restore = sanitizeRearTimeout(saved);
+                    service.executeShellCommand("settings put system subscreen_display_time " + restore);
+                    prefs.edit().remove(REAR_TIMEOUT_BACKUP_KEY).apply();
+                    Log.i(TAG, "Rear display timeout restored to " + restore);
                 }
             } catch (Exception error) {
                 Log.w(TAG, "Rear always-on adjust failed", error);
+            }
+        });
+    }
+
+    /** 上次若被写成常亮值且没有备份（进程被杀/数据被清），开机先把它恢复成默认 15s。 */
+    private void healRearTimeoutIfStuck() {
+        final ITaskService service = taskService;
+        if (service == null || prefs.contains(REAR_TIMEOUT_BACKUP_KEY)) return;
+        RearAnimationManager.LAUNCHES.execute(() -> {
+            try {
+                String current = service.executeShellCommandWithResult("settings get system subscreen_display_time");
+                long value;
+                try { value = Long.parseLong(current == null ? "" : current.trim()); }
+                catch (NumberFormatException ignored) { return; }
+                if (value < REAR_TIMEOUT_ALWAYS_ON - 1) return;
+                service.executeShellCommand("settings put system subscreen_display_time " + REAR_TIMEOUT_DEFAULT);
+                Log.i(TAG, "Rear display timeout recovered from stuck always-on to " + REAR_TIMEOUT_DEFAULT);
+            } catch (Exception error) {
+                Log.w(TAG, "Rear timeout recovery failed", error);
             }
         });
     }
@@ -246,6 +285,7 @@ public class ChargingService extends Service {
                 Log.w(TAG, "初始化显示屏缓存失败: " + e.getMessage());
             }
             startChargingPageIfReady();
+            healRearTimeoutIfStuck();
         }
         
         @Override
@@ -357,14 +397,19 @@ public class ChargingService extends Service {
         chargeSession.start(android.os.SystemClock.elapsedRealtime());
         lastEstimateAt = 0;
         if (connected) {
+            Log.i(TAG, "Power connected, preparing rear page");
             startChargingPageIfReady();
             sampleTelemetry.run();
         } else {
+            Log.i(TAG, "Power disconnected, closing rear page");
             closeChargingPage();
         }
     }
 
     private void startChargingPageIfReady() {
+        Log.d(TAG, "charging page gate: charging=" + chargingConnected + " task=" + (taskService != null)
+                + " animEnabled=" + prefs.getBoolean("charging_animation_enabled", true)
+                + " current=" + RearAnimationManager.getCurrentAnimation());
         if (destroyed || !chargingConnected || taskService == null
                 || !prefs.getBoolean("charging_animation_enabled", true)
                 || RearAnimationManager.getCurrentAnimation() == RearAnimationManager.AnimationType.CHARGING) return;

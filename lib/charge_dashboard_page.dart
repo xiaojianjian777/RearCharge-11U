@@ -21,6 +21,10 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
   Timer? _timer;
   Map<String, Object?> _data = {};
   bool _enabled = true, _alwaysOn = true, _shizuku = false;
+  bool _lyricEnabled = false, _lyricAccess = true;
+  int _lyricFlip = 180;
+  /// 歌词已唱部分的自定义色（#RRGGBB）；空表示跟随进度条颜色。
+  String _lyricLitColor = '';
   bool _busy = true, _reading = false, _active = true, _readError = false;
   int _generation = 0;
   /// 关于弹窗里的仓库地址：交给原生用 ACTION_VIEW 打开，避免额外引入 url_launcher。
@@ -57,6 +61,12 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
           '插电自动显示': '插電自動顯示',
           '拔线后退出充电页': '拔線後退出充電頁',
           '充电期间常亮': '充電期間常亮',
+          '背屏歌词': '背屏歌詞',
+          '歌词页方向': '歌詞頁方向',
+          '0° / 180° 自由切换，左滑上一首、右滑下一首、双击暂停或播放':
+              '0° / 180° 自由切換，左滑上一首、右滑下一首、雙擊暫停或播放',
+          '放歌时在副屏显示当前歌词（需通知使用权）': '播放音樂時在副屏顯示當前歌詞（需通知使用權）',
+          '请在系统设置里允许本应用的通知使用权': '請在系統設定中允許此應用程式的通知使用權',
           '背屏外观': '背屏外觀',
           '三套布局 · RGB 自定义': '三套版面 · RGB 自訂',
           'Shizuku 已授权': 'Shizuku 已授權',
@@ -98,6 +108,12 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
       if (!mounted) return;
       _enabled = settings?['enabled'] != false;
       _alwaysOn = settings?['alwaysOn'] != false;
+      final lyric = await _channel.invokeMapMethod<String, Object?>('getLyricRear');
+      if (!mounted) return;
+      _lyricEnabled = lyric?['enabled'] == true;
+      _lyricAccess = lyric?['notificationAccess'] == true;
+      _lyricFlip = lyric?['flip'] == 0 ? 0 : 180;
+      _lyricLitColor = (lyric?['litColor'] as String?) ?? '';
       final started = await _channel.invokeMethod<bool>(
         'toggleChargingService',
         {'enabled': _enabled},
@@ -193,6 +209,139 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
           _enabled = enabled;
         }
       });
+    } catch (_) {
+      if (mounted) _message(tr('设置失败，请重试', 'Could not save. Please retry.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 歌词页朝向：0° / 180°，改完立刻重绘，不用等重启服务。
+  Future<void> _setLyricFlip(int degrees) async {
+    final previous = _lyricFlip;
+    setState(() => _lyricFlip = degrees);
+    try {
+      final ok = await _channel.invokeMethod<bool>('setLyricFlip', {
+        'degrees': degrees,
+      });
+      if (ok != true) throw StateError('Rejected');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _lyricFlip = previous);
+        _message(tr('设置失败，请重试', 'Could not save. Please retry.'));
+      }
+    }
+  }
+
+  /// 歌词高亮色：默认跟进度条一个色（#50FA7B），也能自己调 RGB。
+  Future<void> _setLyricLitColor(String hex) async {
+    final previous = _lyricLitColor;
+    setState(() => _lyricLitColor = hex);
+    try {
+      final ok = await _channel.invokeMethod<bool>('setLyricLitColor', {
+        'color': hex,
+      });
+      if (ok != true) throw StateError('Rejected');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _lyricLitColor = previous);
+        _message(tr('设置失败，请重试', 'Could not save. Please retry.'));
+      }
+    }
+  }
+
+  Future<void> _pickLitColor() async {
+    final raw = _lyricLitColor.isEmpty ? '#50FA7B' : _lyricLitColor;
+    final number = int.parse(raw.substring(1), radix: 16);
+    final channels = [(number >> 16) & 255, (number >> 8) & 255, number & 255];
+    String selected() =>
+        '#${channels.map((v) => v.toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(tr('歌词高亮色', 'Lyric highlight color')),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 56,
+                  width: double.infinity,
+                  color: Color(
+                    0xFF000000 | int.parse(selected().substring(1), radix: 16),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(selected()),
+                for (var i = 0; i < 3; i++)
+                  Row(
+                    children: [
+                      Text(['R', 'G', 'B'][i]),
+                      Expanded(
+                        child: Slider(
+                          value: channels[i].toDouble(),
+                          min: 0,
+                          max: 255,
+                          divisions: 255,
+                          label: channels[i].toString(),
+                          onChanged: (v) =>
+                              update(() => channels[i] = v.round()),
+                        ),
+                      ),
+                      SizedBox(width: 30, child: Text(channels[i].toString())),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, ''),
+              child: Text(tr('跟随进度条', 'Follow progress color')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('取消', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, selected()),
+              child: Text(tr('应用', 'Apply')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice.toUpperCase() == _lyricLitColor.toUpperCase()) return;
+    await _setLyricLitColor(choice);
+  }
+
+  /// 背屏歌词：开启时先确保拿到通知使用权（读媒体会话要用），再拉起歌词服务。
+  Future<void> _changeLyric(bool enabled) async {
+    setState(() => _busy = true);
+    try {
+      if (enabled && !_lyricAccess) {
+        final granted = await _channel.invokeMethod<bool>(
+          'grantLyricNotificationAccess',
+        );
+        _lyricAccess = granted == true;
+      }
+      final ok = await _channel.invokeMethod<bool>('setLyricRearEnabled', {
+        'enabled': enabled,
+      });
+      if (ok != true) throw StateError('Rejected');
+      if (!mounted) return;
+      setState(() => _lyricEnabled = enabled);
+      if (enabled && !_lyricAccess) {
+        _message(
+          tr(
+            '请在系统设置里允许本应用的通知使用权',
+            'Allow notification access for this app in system settings.',
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) _message(tr('设置失败，请重试', 'Could not save. Please retry.'));
     } finally {
@@ -341,7 +490,7 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
                       onPressed: () => showAboutDialog(
                         context: context,
                         applicationName: tr('背屏充电', 'Rear Charge'),
-                        applicationVersion: '1.3.5',
+                        applicationVersion: '1.4.2',
                         applicationIcon: Image.asset(
                           'assets/rear_charge_icon.png',
                           width: 64,
@@ -582,6 +731,79 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
                         onChanged: _busy
                             ? null
                             : (v) => _change(v, alwaysOn: true),
+                      ),
+                      const Divider(height: 24),
+                      SwitchListTile(
+                        key: const ValueKey('rear-lyrics'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('背屏歌词', 'Rear lyrics')),
+                        subtitle: Text(
+                          tr(
+                            '放歌时在副屏显示当前歌词（需通知使用权）',
+                            'Show current lyric line while music plays (needs notification access)',
+                          ),
+                        ),
+                        value: _lyricEnabled,
+                        onChanged: _busy ? null : _changeLyric,
+                      ),
+                      const Divider(height: 24),
+                      ListTile(
+                        key: const ValueKey('lyric-flip'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('歌词页方向', 'Lyric page orientation')),
+                        subtitle: Text(
+                          tr(
+                            '0° / 180° 自由切换，左滑上一首、右滑下一首、双击暂停或播放',
+                            '0° or 180°, swipe left/right to change track, double tap to play/pause',
+                          ),
+                        ),
+                        trailing: SegmentedButton<int>(
+                          segments: const [
+                            ButtonSegment<int>(value: 0, label: Text('0°')),
+                            ButtonSegment<int>(value: 180, label: Text('180°')),
+                          ],
+                          selected: {_lyricFlip},
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            visualDensity: VisualDensity.compact,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onSelectionChanged: _busy
+                              ? null
+                              : (values) => _setLyricFlip(values.first),
+                        ),
+                      ),
+                      const Divider(height: 24),
+                      ListTile(
+                        key: const ValueKey('lyric-lit-color'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('歌词高亮色', 'Lyric highlight color')),
+                        subtitle: Text(
+                          _lyricLitColor.isEmpty
+                              ? tr(
+                                  '已唱过的字：跟随进度条颜色',
+                                  'Sung characters follow the progress color',
+                                )
+                              : _lyricLitColor,
+                        ),
+                        trailing: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: _lyricLitColor.isEmpty
+                                ? _green
+                                : Color(
+                                    0xFF000000 |
+                                        int.parse(
+                                          _lyricLitColor.substring(1),
+                                          radix: 16,
+                                        ),
+                                  ),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: _muted),
+                          ),
+                        ),
+                        onTap: _busy ? null : _pickLitColor,
                       ),
                       const Divider(height: 24),
                       ListTile(

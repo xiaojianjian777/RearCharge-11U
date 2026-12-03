@@ -44,6 +44,11 @@ public class MainActivity extends FlutterActivity {
         stopService(new Intent(this, AlwaysWakeUpService.class));
         stopService(new Intent(this, NotificationService.class));
         stopService(new Intent(this, RearScreenKeeperService.class));
+        // 歌词开关是常驻设置：进程被杀/重装后回到应用时把它接回来，否则用户会以为开关失效。
+        if (getSharedPreferences("mrss_settings", MODE_PRIVATE).getBoolean("lyric_rear_enabled", true)) {
+            try { ContextCompat.startForegroundService(this, new Intent(this, RearLyricService.class)); }
+            catch (RuntimeException error) { android.util.Log.w("MainActivity", "restart lyric service failed", error); }
+        }
     }
     @Override public void onDestroy() {
         Shizuku.removeBinderReceivedListener(received);
@@ -117,6 +122,62 @@ public class MainActivity extends FlutterActivity {
                         sendBroadcast(new Intent("com.tgwgroup.MiRearScreenSwitcher.RELOAD_CHARGING_SETTINGS").setPackage(getPackageName()));
                         result.success(true); break;
                     }
+                    case "getLyricRear":
+                        result.success(Map.of("enabled", prefs.getBoolean("lyric_rear_enabled", true),
+                                "notificationAccess", RearLyricService.notificationAccessGranted(this),
+                                "running", RearLyricService.running(),
+                                "flip", prefs.getInt("lyric_flip", 180),
+                                "litColor", prefs.getString("lyric_lit_color", ""))); break;
+                    case "setLyricLitColor": {
+                        String color = call.argument("color");
+                        String clean = color == null ? "" : color.trim().toUpperCase();
+                        if (!clean.isEmpty() && !clean.matches("#[0-9A-F]{6}")) {
+                            result.error("bad_color", "颜色需为 #RRGGBB", null); break;
+                        }
+                        prefs.edit().putString("lyric_lit_color", clean).apply();
+                        RearLyricService.requestRefresh();
+                        result.success(true); break;
+                    }
+                    case "setLyricFlip": {
+                        int degrees = call.argument("degrees") == null ? 180 : ((Number) call.argument("degrees")).intValue();
+                        int flip = degrees == 0 ? 0 : 180;
+                        prefs.edit().putInt("lyric_flip", flip).apply();
+                        RearLyricService.requestRefresh();
+                        result.success(true); break;
+                    }
+                    case "setLyricRearEnabled": {
+                        boolean enabled = Boolean.TRUE.equals(call.argument("enabled"));
+                        prefs.edit().putBoolean("lyric_rear_enabled", enabled).apply();
+                        if (enabled) {
+                            try { ContextCompat.startForegroundService(this, new Intent(this, RearLyricService.class)); }
+                            catch (RuntimeException error) { prefs.edit().putBoolean("lyric_rear_enabled", false).apply(); throw error; }
+                        } else {
+                            stopService(new Intent(this, RearLyricService.class));
+                        }
+                        RearLyricService.requestRefresh();
+                        result.success(true); break;
+                    }
+                    case "grantLyricNotificationAccess": {
+                        // 通知使用权归系统设置管；能用 Shizuku 就直接开，省掉用户点来点去。
+                        ITaskService service = ChargingService.getTaskService();
+                        boolean granted = false;
+                        if (service != null) {
+                            try {
+                                String component = getPackageName() + "/" + RearLyricListener.class.getName();
+                                service.executeShellCommand("cmd notification allow_listener " + component);
+                                granted = RearLyricService.notificationAccessGranted(this);
+                            } catch (Exception error) {
+                                android.util.Log.w("MainActivity", "allow_listener via Shizuku failed", error);
+                            }
+                        }
+                        if (!granted) {
+                            startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        }
+                        RearLyricService.onListenerChanged();
+                        result.success(granted); break;
+                    }
+
                     case "getChargePanelSettings":
                         result.success(RearChargeSettings.fromStored(getSharedPreferences(RearChargeSettings.PREFERENCES, MODE_PRIVATE).getAll())); break;
                     case "setChargePanelSettings": {
@@ -177,7 +238,21 @@ public class MainActivity extends FlutterActivity {
         values.put("temperature", finite(temperature)); values.put("level", level);
         values.put("temperatureAlert", connected && ChargingService.temperatureAlertActive());
         values.put("connected", connected);
-        values.put("state", status == 2 ? "charging" : status == 5 ? "full" : status == 3 ? "discharging" : status == 4 ? "paused" : "unknown");
+        // 未插电时一律不算“充电中”：HyperOS 拔电后 battery status 偶尔会滞后在 2，
+        // 直接按 status 判断会出现“已经拔线还显示充电中”。
+        String state;
+        if (!connected) {
+            state = "discharging";
+        } else if (status == 2) {
+            state = "charging";
+        } else if (status == 5) {
+            state = "full";
+        } else if (status == 4) {
+            state = "paused";
+        } else {
+            state = status == 3 ? "discharging" : "unknown";
+        }
+        values.put("state", state);
         values.put("peak", session == null ? null : finite(session.peak * multiplier));
         values.put("elapsedMs", session == null ? null : session.elapsedMs);
         values.put("etaSource", session == null ? "unavailable" : session.etaSource);

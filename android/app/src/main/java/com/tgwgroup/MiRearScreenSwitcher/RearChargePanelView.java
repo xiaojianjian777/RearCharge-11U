@@ -6,9 +6,11 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PathMeasure;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -202,23 +204,76 @@ public final class RearChargePanelView extends View {
         canvas.restore();
     }
 
-    /** 副屏上下滑：切换显示其余指标（一屏只能放下 3 行）。 */
+    /** 滑到最后一页还要继续往下滑时，翻到副屏的歌词页。 */
+    private Runnable onSwitchToLyrics;
+    private Runnable onSkipPrevious;
+    private Runnable onSkipNext;
+    private Runnable onTogglePlay;
+    private long touchDownAt;
+    private long lastTapAt;
+    private float lastTapX, lastTapY;
+
+    void setOnSwitchToLyrics(Runnable action) { onSwitchToLyrics = action; }
+    /** 充电页上也能控歌：左右滑切歌，双击暂停/继续。 */
+    void setOnSkipPrevious(Runnable action) { onSkipPrevious = action; }
+    void setOnSkipNext(Runnable action) { onSkipNext = action; }
+    void setOnTogglePlay(Runnable action) { onTogglePlay = action; }
+
+    /** 副屏上下滑：上滑看其余指标（一屏只放 3 行），退回第一页后再下滑切歌词页。 */
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (metricPages <= 1) return true;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 touchDownX = event.getX();
                 touchDownY = event.getY();
+                touchDownAt = SystemClock.uptimeMillis();
                 return true;
             case MotionEvent.ACTION_UP:
                 if (touchDownY >= 0f) {
                     float dy = event.getY() - touchDownY;
                     float dx = event.getX() - touchDownX;
-                    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > getHeight() * 0.10f) {
-                        metricPage += dy < 0f ? 1 : -1;
+                    long now = SystemClock.uptimeMillis();
+                    if (Math.hypot(dx, dy) < getWidth() * 0.16f && now - touchDownAt < 400) {
+                        // 双击：暂停 / 继续。单击不动作，避免误触。
+                        if (lastTapAt > 0 && now - lastTapAt < 280
+                                && Math.abs(lastTapX - event.getX()) < 24
+                                && Math.abs(lastTapY - event.getY()) < 24) {
+                            lastTapAt = 0;
+                            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (onTogglePlay != null) onTogglePlay.run();
+                        } else {
+                            lastTapAt = now;
+                            lastTapX = event.getX();
+                            lastTapY = event.getY();
+                        }
+                        touchDownY = -1f;
+                        touchDownX = -1f;
+                        return true;
+                    }
+                    lastTapAt = 0;
+                    if (Math.abs(dx) > getWidth() * 0.25f && Math.abs(dx) > Math.abs(dy) * 1.5f) {
                         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                        invalidate();
+                        Runnable action = dx < 0f ? onSkipPrevious : onSkipNext;
+                        if (action != null) action.run();
+                        touchDownY = -1f;
+                        touchDownX = -1f;
+                        return true;
+                    }
+                    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > getHeight() * 0.10f) {
+                        if (dy < 0f) {
+                            if (metricPage < metricPages - 1) {
+                                metricPage++;
+                                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                                invalidate();
+                            }
+                        } else if (metricPage > 0) {
+                            metricPage--;
+                            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                            invalidate();
+                        } else if (onSwitchToLyrics != null) {
+                            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                            onSwitchToLyrics.run();
+                        }
                     }
                 }
                 touchDownY = -1f;
@@ -238,6 +293,8 @@ public final class RearChargePanelView extends View {
         RearChargeCompactLayout.Spec spec = compactSpec();
         List<RearChargeCompactLayout.Item> items = RearChargeCompactLayout.build(getWidth(), getHeight(), spec);
         metricPages = spec.pages;
+        // 环形电量画在内容下面：进度绕屏幕外圈走一圈，不和百分比/功率抢位置。
+        if (spec.ringLevel) drawCompactRing(canvas, spec.levelRatio, spec.levelColor, spec.inkFaint);
         for (RearChargeCompactLayout.Item item : items) {
             switch (item.type) {
                 case RearChargeCompactLayout.TEXT: drawCompactText(canvas, item); break;
@@ -258,6 +315,31 @@ public final class RearChargePanelView extends View {
         }
     }
 
+    /** 绕屏一圈的电量进度：圆角矩形描边，已充电量按周长比例点亮。 */
+    private void drawCompactRing(Canvas canvas, float ratio, int levelColor, int trackColor) {
+        float min = Math.min(getWidth(), getHeight());
+        float stroke = Math.max(3f, min * 0.036f);
+        float inset = stroke * 0.5f + Math.max(1.5f, min * 0.012f);
+        RectF frame = new RectF(inset, inset, getWidth() - inset, getHeight() - inset);
+        float radius = Math.max(stroke, min * 0.14f);
+        Path path = new Path();
+        path.addRoundRect(frame, radius, radius, Path.Direction.CW);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(stroke);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(trackColor);
+        canvas.drawPath(path, paint);
+        if (ratio <= 0f) return;
+        PathMeasure measure = new PathMeasure(path, false);
+        float length = measure.getLength();
+        if (length <= 0f) return;
+        Path lit = new Path();
+        measure.getSegment(0f, Math.max(stroke, length * Math.min(1f, ratio)), lit, true);
+        paint.setColor(levelColor);
+        canvas.drawPath(lit, paint);
+    }
+
     private RearChargeCompactLayout.Spec compactSpec() {
         RearChargeCompactLayout.Spec spec = new RearChargeCompactLayout.Spec();
         spec.textScale = textScale;
@@ -273,6 +355,11 @@ public final class RearChargePanelView extends View {
         boolean hot = ChargingService.temperatureAlertActive();
         spec.hot = hot;
         spec.showStatus = on("showStatus");
+        // 三个版式在 1.1 寸竖条屏上原来都画同一套；现在按版式分开：
+        // 大字速读只留百分比+功率，环形电量把进度条改成绕屏一圈。
+        String layout = String.valueOf(profile.get("layout"));
+        spec.bigRead = "classic".equals(layout);
+        spec.ringLevel = "ring".equals(layout);
         spec.stateText = hot ? getResources().getString(R.string.panel_temperature_alert)
                 : label("panel_state_" + (data == null ? "unknown" : data.state));
 
@@ -396,3 +483,4 @@ public final class RearChargePanelView extends View {
         }
     }
 }
+

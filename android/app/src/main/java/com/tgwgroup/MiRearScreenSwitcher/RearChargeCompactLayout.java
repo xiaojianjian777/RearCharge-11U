@@ -74,6 +74,10 @@ public final class RearChargeCompactLayout {
         public int pages = 1;
         /** 充满后只显示竖排“已充满”+ 电量，其余内容隐藏。 */
         public boolean fullMode, full;
+        /** 大字速读：只留电量百分比和功率，字尽量大，状态/指标/曲线都不画。 */
+        public boolean bigRead;
+        /** 环形电量：进度条改成绕屏幕一圈的描边进度。 */
+        public boolean ringLevel;
         public String fullText = "", fullValue = "100%";
         public float textScale = 1f;
         public int ink = 0xFFF8F8F2, inkSoft = 0x59F8F8F2, inkFaint = 0x23F8F8F2;
@@ -102,6 +106,8 @@ public final class RearChargeCompactLayout {
         if (width <= 0 || height <= 0) return out;
 
         float pad = clamp(width * 0.045f, 3f, 9f);
+        // 环形电量时描边贴在四周，内容要往里让一截，否则百分比和指标会压到环上。
+        if (spec.ringLevel) pad = Math.max(pad, clamp(Math.min(width, height) * 0.085f, 8f, 14f));
         float gap = clamp(height * 0.012f, 2f, 6f);
         float innerW = width - pad * 2f;
         float cursor = pad;
@@ -133,6 +139,24 @@ public final class RearChargeCompactLayout {
             return out;
         }
 
+        // 0b. 大字速读：状态小字 + 电量百分比 + 功率，指标/曲线/进度条都不画。
+        if (spec.bigRead) {
+            float levelH = clamp(height * 0.285f, 46f, 130f) * scale;
+            float powerH = clamp(height * 0.215f, 34f, 96f) * scale;
+            float stateH = clamp(height * 0.062f, 11f, 20f) * scale;
+            float block = stateH + gap * 2f + levelH + gap * 3f + powerH;
+            float top = Math.max(pad + gap, (height - block) / 2f);
+            out.add(Item.textCenter(pad, top, innerW, stateH,
+                    spec.stateText, stateH * 0.90f, spec.ink, false));
+            float levelTop = top + stateH + gap * 2f;
+            out.add(Item.textCenter(pad, levelTop, innerW, levelH,
+                    spec.levelText, levelH * 0.92f, spec.levelColor, true));
+            String power = spec.powerValue + (spec.powerUnit == null ? "" : spec.powerUnit);
+            out.add(Item.textCenter(pad, levelTop + levelH + gap * 3f, innerW, powerH,
+                    power, powerH * 0.92f, spec.powerColor, true));
+            return out;
+        }
+
         // 1. 状态行：圆点 + 状态文字
         if (spec.showStatus || spec.hot) {
             float rowH = clamp(height * 0.070f, 12f, 24f) * scale;
@@ -155,11 +179,14 @@ public final class RearChargeCompactLayout {
                 float barH = clamp(rowH * 0.13f, 3f, 5f);
                 out.add(Item.text(pad, cursor, innerW, rowH - barH - 2f,
                         spec.levelText, (rowH - barH) * 0.92f, spec.levelColor, true));
-                float barY = cursor + rowH - barH;
-                out.add(Item.rect(pad, barY, innerW, barH, barH / 2f, spec.inkFaint, 1f));
-                if (spec.levelRatio >= 0f) {
-                    float fill = Math.max(barH, innerW * Math.min(1f, spec.levelRatio));
-                    out.add(Item.rect(pad, barY, fill, barH, barH / 2f, spec.levelColor, 1f));
+                // 环形电量：进度绕屏幕一圈，百分比下面就不再画条。
+                if (!spec.ringLevel) {
+                    float barY = cursor + rowH - barH;
+                    out.add(Item.rect(pad, barY, innerW, barH, barH / 2f, spec.inkFaint, 1f));
+                    if (spec.levelRatio >= 0f) {
+                        float fill = Math.max(barH, innerW * Math.min(1f, spec.levelRatio));
+                        out.add(Item.rect(pad, barY, fill, barH, barH / 2f, spec.levelColor, 1f));
+                    }
                 }
                 cursor += rowH + gap;
             }

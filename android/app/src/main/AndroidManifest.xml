@@ -6,12 +6,20 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application android:label="@string/rear_charge_app_name" android:name=".MyApplication" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
         <meta-data android:name="miui.rear.policy" android:value="1"/>
         <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku" android:multiprocess="false" android:enabled="true" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
         <service android:name=".TaskService" android:permission="moe.shizuku.manager.permission.API_V23" android:exported="true"/>
         <service android:name=".ChargingService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Rear display charging monitor"/>
+        </service>
+        <service android:name=".RearLyricService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Rear display media lyrics"/>
+        </service>
+        <service android:name=".RearLyricListener" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
         </service>
         <activity android:name=".RearScreenWakeupActivity" android:exported="true" android:theme="@style/Theme.Transparent" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="${applicationId}.wakeup">
             <meta-data android:name="miui.rear.policy" android:value="miui"/>

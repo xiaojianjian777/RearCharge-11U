@@ -172,7 +172,10 @@ class _RearPanelPainter extends CustomPainter {
 
     const w = _logicalW;
     const h = _logicalH;
-    final pad = _clamp(w * 0.045, 3, 9);
+    // 环形电量：描边贴四周，内容往里让一截。
+    final ringLevel = layout == 'ring';
+    var pad = _clamp(w * 0.045, 3, 9);
+    if (ringLevel) pad = math.max(pad, _clamp(math.min(w, h) * 0.085, 8, 14));
     final gap = _clamp(h * 0.012, 2, 6);
     final innerW = w - pad * 2;
     var cursor = pad;
@@ -220,6 +223,56 @@ class _RearPanelPainter extends CustomPainter {
       return;
     }
 
+    // 大字速读：状态小字 + 电量百分比 + 功率，其余全部不画（与背屏同一分支）。
+    if (layout == 'classic') {
+      final levelH = _clamp(h * 0.285, 46, 130) * scale;
+      final powerH = _clamp(h * 0.215, 34, 96) * scale;
+      final stateH = _clamp(h * 0.062, 11, 20) * scale;
+      final block = stateH + gap * 2 + levelH + gap * 3 + powerH;
+      final top = math.max(pad + gap, (h - block) / 2);
+      _text(canvas, _stateText, pad, top, innerW, stateH, stateH * 0.90, ink,
+          bold: false, center: true);
+      final levelTop = top + stateH + gap * 2;
+      _text(canvas, _levelText, pad, levelTop, innerW, levelH, levelH * 0.92,
+          levelColor, bold: true, center: true);
+      _text(canvas, '$_powerValue W', pad, levelTop + levelH + gap * 3, innerW, powerH,
+          powerH * 0.92, powerColor, bold: true, center: true);
+      canvas.restore();
+      return;
+    }
+
+    // 环形电量：进度绕屏幕一圈，百分比下面不再画条。
+    if (ringLevel) {
+      final min = math.min(w, h);
+      final stroke = math.max(3.0, min * 0.036);
+      final inset = stroke * 0.5 + math.max(1.5, min * 0.012);
+      final frame = Rect.fromLTWH(inset, inset, w - inset * 2, h - inset * 2);
+      final radius = math.max(stroke, min * 0.14);
+      final path = Path()
+        ..addRRect(RRect.fromRectAndRadius(frame, Radius.circular(radius)));
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeCap = StrokeCap.round
+          ..color = inkFaint,
+      );
+      final level = _num('level');
+      if (level != null && level > 0) {
+        final metric = path.computeMetrics().first;
+        final lit = metric.extractPath(0, metric.length * (level / 100).clamp(0, 1));
+        canvas.drawPath(
+          lit,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke
+            ..strokeCap = StrokeCap.round
+            ..color = levelColor,
+        );
+      }
+    }
+
     if (_on('showStatus') || temperatureAlert) {
       final rowH = _clamp(h * 0.070, 12, 24) * scale;
       if (cursor + rowH <= bottom) {
@@ -239,20 +292,24 @@ class _RearPanelPainter extends CustomPainter {
       final rowH = _clamp(h * 0.144, 28, 52) * scale;
       if (cursor + rowH <= bottom) {
         final barH = _clamp(rowH * 0.13, 3, 5);
-        _text(canvas, _levelText, pad, cursor, innerW, rowH - barH - 2,
+        _text(canvas, _levelText, pad, cursor, innerW,
+            ringLevel ? rowH : rowH - barH - 2,
             (rowH - barH) * 0.92, levelColor, bold: true);
-        final barY = cursor + rowH - barH;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(pad, barY, innerW, barH), Radius.circular(barH / 2)),
-          Paint()..color = inkFaint,
-        );
-        final level = _num('level');
-        if (level != null && level >= 0) {
-          final fill = math.max(barH, innerW * (level / 100).clamp(0, 1).toDouble());
+        // 环形电量时进度已经在屏幕外圈画好，这里不再画条。
+        if (!ringLevel) {
+          final barY = cursor + rowH - barH;
           canvas.drawRRect(
-            RRect.fromRectAndRadius(Rect.fromLTWH(pad, barY, fill, barH), Radius.circular(barH / 2)),
-            Paint()..color = levelColor,
+            RRect.fromRectAndRadius(Rect.fromLTWH(pad, barY, innerW, barH), Radius.circular(barH / 2)),
+            Paint()..color = inkFaint,
           );
+          final level = _num('level');
+          if (level != null && level >= 0) {
+            final fill = math.max(barH, innerW * (level / 100).clamp(0, 1).toDouble());
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(Rect.fromLTWH(pad, barY, fill, barH), Radius.circular(barH / 2)),
+              Paint()..color = levelColor,
+            );
+          }
         }
         cursor += rowH + gap;
       }
